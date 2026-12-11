@@ -1,0 +1,33 @@
+"""Linux hotkey stub.
+
+Global hotkeys on Linux require libX11 (XGrabKey / XUngrabKey) or an
+external helper such as xdotool. This file is a no-op stub that satisfies
+the same interface as _win.tg.
+
+To add Linux support:
+  1. Implement win_register / win_unregister / win_poll against XGrabKey or
+     a D-Bus portal (org.kde.kglobalaccel, GNOME Shell dbus API).
+  2. Replace the import in hotkey/__init__.tg:
+       from ._linux import win_register, win_unregister, win_poll, vk_of
+  3. Add "linux-x64" to verified_targets in update.json and re-release.
+"""
+
+
+def vk_of(key: str) -> int:
+    """Key-name to X11 keysym or vk — not implemented, returns 0."""
+    return 0
+
+
+def win_register(int_id: int, ctrl: bool, alt: bool, shift: bool, win_mod: bool, key: str) -> bool:
+    """Not implemented on Linux: returns False."""
+    return False
+
+
+def win_unregister(int_id: int) -> None:
+    """Not implemented on Linux: no-op."""
+    pass
+
+
+def win_poll(timeout_ms: int) -> int:
+    """Not implemented on Linux: returns 0 immediately."""
+    return 0

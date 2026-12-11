@@ -1,0 +1,151 @@
+"""Global hotkey registration and event polling.
+
+Register one or more key combinations system-wide, then call hotkey_poll
+in a loop to receive events. All calls must stay on the same thread.
+
+Windows example::
+
+    import hotkey
+
+    defs = [
+        hotkey.HotkeyDef(id="save",  key="S", ctrl=True),
+        hotkey.HotkeyDef(id="quit",  key="Q", ctrl=True, shift=True),
+    ]
+    if hotkey.hotkey_register(defs):
+        while True:
+            ev = hotkey.hotkey_poll(500)
+            if ev.id == "save":
+                print("save")
+            if ev.id == "quit":
+                break
+    hotkey.hotkey_unregister_all()
+
+Supported key names for `HotkeyDef.key`:
+  Single letters A-Z (case-insensitive), digits 0-9, F1-F12,
+  Space, Enter, Tab, BackSpace, Delete, Escape,
+  Left, Right, Up, Down, Home, End, PageUp, PageDown, Insert.
+
+Verified on Windows x64. Linux requires libX11 (see hotkey/_linux.tg).
+"""
+
+from ._win import win_register, win_unregister, win_poll, vk_of
+
+
+class HotkeyDef:
+    """A key combination to register as a system-wide hotkey.
+
+    `id` is an arbitrary string returned in `HotkeyEvent.id` when the
+    combination fires.  At least one modifier (ctrl, alt, shift, win)
+    must be True for RegisterHotKey to succeed on most Windows systems.
+    """
+
+    id: str
+    ctrl: bool
+    alt: bool
+    shift: bool
+    win: bool
+    key: str
+
+    def __init__(self, id: str, key: str, ctrl: bool = False, alt: bool = False, shift: bool = False, win: bool = False) -> None:
+        self.id = id
+        self.key = key
+        self.ctrl = ctrl
+        self.alt = alt
+        self.shift = shift
+        self.win = win
+
+
+class HotkeyEvent:
+    """A hotkey that fired.
+
+    `id` matches the `HotkeyDef.id` that was registered.
+    When `hotkey_poll` times out or the event cannot be matched, `id` is "".
+    """
+
+    id: str
+
+    def __init__(self, id: str) -> None:
+        self.id = id
+
+
+# --- registry (parallel lists; deleted slots have _int_ids[i] == 0) ---
+
+_str_ids: list[str] = []
+_int_ids: list[int] = []
+_next_id: list[int] = [1]  # wraps a mutable integer (like _raised in win32.errors)
+
+
+def _alloc_id() -> int:
+    """Return the next unused integer hotkey id and advance the counter."""
+    n: int = _next_id[0]
+    _next_id[0] = n + 1
+    return n
+
+
+def _find_int(id: str) -> int:
+    """Integer id for string id, or 0 when not registered."""
+    for i in range(len(_str_ids)):
+        if _int_ids[i] != 0 and _str_ids[i] == id:
+            return _int_ids[i]
+    return 0
+
+
+def _find_str(int_id: int) -> str:
+    """String id for integer hotkey id, or "" when not found."""
+    for i in range(len(_int_ids)):
+        if _int_ids[i] == int_id:
+            return _str_ids[i]
+    return ""
+
+
+# --- public API ---
+
+def hotkey_register(hotkeys: list[HotkeyDef]) -> bool:
+    """Register all hotkeys with the OS.
+
+    Returns True when every hotkey was accepted.  A hotkey can fail when the
+    combination is already grabbed by another process, or when the key name is
+    unrecognised (vk_of returns 0).  Hotkeys that succeed are still active even
+    when False is returned.
+    """
+    all_ok: bool = True
+    for d in hotkeys:
+        int_id: int = _alloc_id()
+        ok: bool = win_register(int_id, d.ctrl, d.alt, d.shift, d.win, d.key)
+        if ok:
+            _str_ids.append(d.id)
+            _int_ids.append(int_id)
+        else:
+            all_ok = False
+    return all_ok
+
+
+def hotkey_unregister(id: str) -> None:
+    """Unregister the hotkey whose `id` matches.  No-op when not found."""
+    for i in range(len(_str_ids)):
+        if _int_ids[i] != 0 and _str_ids[i] == id:
+            win_unregister(_int_ids[i])
+            _int_ids[i] = 0
+            return
+
+
+def hotkey_unregister_all() -> None:
+    """Unregister every hotkey that is currently registered."""
+    for i in range(len(_int_ids)):
+        if _int_ids[i] != 0:
+            win_unregister(_int_ids[i])
+            _int_ids[i] = 0
+
+
+def hotkey_poll(timeout_ms: int) -> HotkeyEvent:
+    """Wait up to `timeout_ms` milliseconds for a hotkey event.
+
+    Returns a `HotkeyEvent` whose `id` matches the fired hotkey, or one with
+    `id=""` when the timeout expires or no registered hotkey fires.
+    Pass 0 to return immediately without blocking.
+    """
+    int_id: int = win_poll(timeout_ms)
+    if int_id == 0:
+        return HotkeyEvent(id="")
+    str_id: str = _find_str(int_id)
+    return HotkeyEvent(id=str_id)

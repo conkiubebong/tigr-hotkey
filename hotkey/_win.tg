@@ -1,0 +1,168 @@
+"""Windows user32 bindings for global hotkeys.
+
+RegisterHotKey posts WM_HOTKEY (0x0312) to the calling thread's message queue.
+The caller must stay on the same thread for registration and polling.
+
+MSG layout on Windows x64 (48 bytes):
+  offset 0  HWND    hwnd      (8 bytes)
+  offset 8  UINT    message   (4 bytes)
+  offset 12          <padding> (4 bytes)
+  offset 16 WPARAM  wParam    (8 bytes) -- integer hotkey id when WM_HOTKEY
+  offset 24 LPARAM  lParam    (8 bytes)
+  offset 32 DWORD   time      (4 bytes)
+  offset 36 POINT   pt        (8 bytes)
+"""
+
+import mem
+
+@extern("C", dll="user32.dll")
+def RegisterHotKey(hwnd: int, id: i32, fsModifiers: u32, vk: u32) -> u32:
+    pass
+
+@extern("C", dll="user32.dll")
+def UnregisterHotKey(hwnd: int, id: i32) -> u32:
+    pass
+
+@extern("C", dll="user32.dll")
+def PeekMessageW(lpMsg: int, hwnd: int, wMsgFilterMin: u32, wMsgFilterMax: u32, wRemoveMsg: u32) -> i32:
+    pass
+
+@extern("C", dll="user32.dll")
+def MsgWaitForMultipleObjects(nCount: u32, pHandles: int, fWaitAll: i32, dwMilliseconds: u32, dwWakeMask: u32) -> u32:
+    pass
+
+WM_HOTKEY: int = 786          # 0x0312
+MOD_ALT: int = 1
+MOD_CONTROL: int = 2
+MOD_SHIFT: int = 4
+MOD_WIN: int = 8
+MOD_NOREPEAT: int = 16384     # 0x4000 — suppress auto-repeat events
+PM_REMOVE: int = 1
+QS_HOTKEY: int = 128          # 0x0080
+WIN_WAIT_TIMEOUT: int = 258
+
+_ALPHA_UP: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+_ALPHA_LO: str = "abcdefghijklmnopqrstuvwxyz"
+_DIGITS: str = "0123456789"
+
+
+def vk_of(key: str) -> int:
+    """Virtual key code for `key`. Returns 0 for unrecognized names.
+
+    Accepts: single letters A-Z (case-insensitive), digits 0-9,
+    "F1".."F12", "Space", "Enter", "Tab", "BackSpace", "Delete",
+    "Escape", "Left", "Right", "Up", "Down", "Home", "End",
+    "PageUp", "PageDown", "Insert".
+    """
+    if len(key) == 1:
+        c: str = key[0]
+        for i in range(26):
+            if _ALPHA_UP[i] == c:
+                return 65 + i
+        for i in range(26):
+            if _ALPHA_LO[i] == c:
+                return 65 + i
+        for i in range(10):
+            if _DIGITS[i] == c:
+                return 48 + i
+        return 0
+    if key == "Space":
+        return 32
+    if key == "Enter":
+        return 13
+    if key == "Tab":
+        return 9
+    if key == "BackSpace":
+        return 8
+    if key == "Delete":
+        return 46
+    if key == "Escape":
+        return 27
+    if key == "Left":
+        return 37
+    if key == "Up":
+        return 38
+    if key == "Right":
+        return 39
+    if key == "Down":
+        return 40
+    if key == "Home":
+        return 36
+    if key == "End":
+        return 35
+    if key == "PageUp":
+        return 33
+    if key == "PageDown":
+        return 34
+    if key == "Insert":
+        return 45
+    if key == "F1":
+        return 112
+    if key == "F2":
+        return 113
+    if key == "F3":
+        return 114
+    if key == "F4":
+        return 115
+    if key == "F5":
+        return 116
+    if key == "F6":
+        return 117
+    if key == "F7":
+        return 118
+    if key == "F8":
+        return 119
+    if key == "F9":
+        return 120
+    if key == "F10":
+        return 121
+    if key == "F11":
+        return 122
+    if key == "F12":
+        return 123
+    return 0
+
+
+def win_register(int_id: int, ctrl: bool, alt: bool, shift: bool, win_mod: bool, key: str) -> bool:
+    """Call RegisterHotKey on the thread message queue. Returns True on success."""
+    vk: int = vk_of(key)
+    if vk == 0:
+        return False
+    mods: int = MOD_NOREPEAT
+    if ctrl:
+        mods = mods + MOD_CONTROL
+    if alt:
+        mods = mods + MOD_ALT
+    if shift:
+        mods = mods + MOD_SHIFT
+    if win_mod:
+        mods = mods + MOD_WIN
+    return int(RegisterHotKey(0, i32(int_id), u32(mods), u32(vk))) != 0
+
+
+def win_unregister(int_id: int) -> None:
+    """Call UnregisterHotKey for the given integer id."""
+    UnregisterHotKey(0, i32(int_id))
+
+
+def win_poll(timeout_ms: int) -> int:
+    """Wait up to timeout_ms milliseconds for a WM_HOTKEY message.
+
+    Returns the integer hotkey id from wParam, or 0 on timeout / no message.
+    Retrieves and discards the message so the queue stays clean.
+    """
+    ms: int = timeout_ms
+    if ms < 0:
+        ms = 0
+    result: int = int(MsgWaitForMultipleObjects(u32(0), 0, i32(0), u32(ms), u32(QS_HOTKEY)))
+    if result == WIN_WAIT_TIMEOUT:
+        return 0
+    msg_buf: int = mem.alloc(48)
+    int_id: int = 0
+    if int(PeekMessageW(msg_buf, 0, u32(WM_HOTKEY), u32(WM_HOTKEY), u32(PM_REMOVE))) != 0:
+        raw: int = mem.read_i64(msg_buf + 8)
+        msg_type: int = raw & 4294967295
+        if msg_type == WM_HOTKEY:
+            int_id = mem.read_i64(msg_buf + 16)
+    mem.free(msg_buf)
+    return int_id

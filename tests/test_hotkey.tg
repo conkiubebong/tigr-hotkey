@@ -1,0 +1,127 @@
+"""Tests for tigr-hotkey.
+
+Run via tests/run_tests.ps1, or directly:
+    daomai run tests/test_hotkey.tg --path .
+
+The test file must be run on Windows x64 so that user32.dll is available.
+"""
+
+import sys
+import hotkey
+from hotkey._win import vk_of
+
+failures: int = 0
+checks: int = 0
+
+
+def check(ok: bool, what: str) -> None:
+    global failures
+    global checks
+    checks += 1
+    if not ok:
+        failures += 1
+        print("FAIL " + what)
+
+
+def main() -> None:
+    # --- HotkeyDef struct and defaults ---
+    d: hotkey.HotkeyDef = hotkey.HotkeyDef(id="test", key="A", ctrl=True)
+    check(d.id == "test", "HotkeyDef.id")
+    check(d.key == "A", "HotkeyDef.key")
+    check(d.ctrl == True, "HotkeyDef.ctrl=True")
+    check(d.alt == False, "HotkeyDef.alt default=False")
+    check(d.shift == False, "HotkeyDef.shift default=False")
+    check(d.win == False, "HotkeyDef.win default=False")
+
+    d2: hotkey.HotkeyDef = hotkey.HotkeyDef(id="full", key="F5", ctrl=True, alt=True, shift=True, win=True)
+    check(d2.ctrl == True and d2.alt == True and d2.shift == True and d2.win == True, "HotkeyDef all modifiers")
+
+    # --- HotkeyEvent struct ---
+    ev: hotkey.HotkeyEvent = hotkey.HotkeyEvent(id="quit")
+    check(ev.id == "quit", "HotkeyEvent.id")
+    empty: hotkey.HotkeyEvent = hotkey.HotkeyEvent(id="")
+    check(empty.id == "", "HotkeyEvent empty id")
+
+    # --- vk_of: letters ---
+    check(vk_of("A") == 65, "vk A")
+    check(vk_of("B") == 66, "vk B")
+    check(vk_of("Z") == 90, "vk Z")
+    check(vk_of("a") == 65, "vk a (lowercase = same as A)")
+    check(vk_of("z") == 90, "vk z (lowercase = same as Z)")
+    check(vk_of("M") == 77, "vk M")
+
+    # --- vk_of: digits ---
+    check(vk_of("0") == 48, "vk 0")
+    check(vk_of("9") == 57, "vk 9")
+    check(vk_of("5") == 53, "vk 5")
+
+    # --- vk_of: function keys ---
+    check(vk_of("F1") == 112, "vk F1")
+    check(vk_of("F2") == 113, "vk F2")
+    check(vk_of("F5") == 116, "vk F5")
+    check(vk_of("F10") == 121, "vk F10")
+    check(vk_of("F12") == 123, "vk F12")
+
+    # --- vk_of: named keys ---
+    check(vk_of("Space") == 32, "vk Space")
+    check(vk_of("Enter") == 13, "vk Enter")
+    check(vk_of("Tab") == 9, "vk Tab")
+    check(vk_of("BackSpace") == 8, "vk BackSpace")
+    check(vk_of("Delete") == 46, "vk Delete")
+    check(vk_of("Escape") == 27, "vk Escape")
+    check(vk_of("Left") == 37, "vk Left")
+    check(vk_of("Up") == 38, "vk Up")
+    check(vk_of("Right") == 39, "vk Right")
+    check(vk_of("Down") == 40, "vk Down")
+    check(vk_of("Home") == 36, "vk Home")
+    check(vk_of("End") == 35, "vk End")
+    check(vk_of("PageUp") == 33, "vk PageUp")
+    check(vk_of("PageDown") == 34, "vk PageDown")
+    check(vk_of("Insert") == 45, "vk Insert")
+
+    # --- vk_of: unknown / edge cases ---
+    check(vk_of("") == 0, "vk empty string")
+    check(vk_of("XYZ") == 0, "vk unknown multi-char")
+    check(vk_of("f1") == 0, "vk f1 lowercase (not a valid name)")
+    check(vk_of("space") == 0, "vk space lowercase (not a valid name)")
+
+    # --- register/unregister do not crash ---
+    # Use an unlikely combination (Ctrl+Alt+Shift+F9) to avoid conflicts in CI.
+    defs: list[hotkey.HotkeyDef] = [
+        hotkey.HotkeyDef(id="hk_test_a", key="F9", ctrl=True, alt=True, shift=True),
+    ]
+    registered: bool = hotkey.hotkey_register(defs)
+    # The combination may already be taken by another process; both True and False are OK.
+    check(registered == True or registered == False, "hotkey_register does not crash")
+
+    if registered:
+        # poll(0): no hotkey was pressed by a human, so the queue is empty.
+        ev2: hotkey.HotkeyEvent = hotkey.hotkey_poll(0)
+        check(ev2.id == "", "hotkey_poll(0) returns empty when queue is empty")
+        hotkey.hotkey_unregister("hk_test_a")
+        # After unregister, the slot is gone; re-unregister is a no-op.
+        hotkey.hotkey_unregister("hk_test_a")
+
+    hotkey.hotkey_unregister_all()
+    check(True, "hotkey_unregister_all does not crash")
+
+    # Register two, unregister one, poll returns empty.
+    defs2: list[hotkey.HotkeyDef] = [
+        hotkey.HotkeyDef(id="hk_x", key="F8", ctrl=True, alt=True, shift=True),
+        hotkey.HotkeyDef(id="hk_y", key="F7", ctrl=True, alt=True, shift=True),
+    ]
+    hotkey.hotkey_register(defs2)
+    hotkey.hotkey_unregister("hk_x")
+    ev3: hotkey.HotkeyEvent = hotkey.hotkey_poll(0)
+    check(ev3.id == "", "poll after partial unregister returns empty (no key pressed)")
+    hotkey.hotkey_unregister_all()
+
+    # --- summary ---
+    if failures == 0:
+        print("ok " + str(checks) + " checks")
+    else:
+        print(str(failures) + " of " + str(checks) + " checks FAILED")
+        sys.exit(1)
+
+
+main()
