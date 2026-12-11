@@ -1,73 +1,67 @@
 # tigr-hotkey
 
-Global hotkey registration and event polling for Tigr programs.
-
-Register one or more key combinations system-wide. The OS delivers `WM_HOTKEY`
-messages to the calling thread; `hotkey_poll` retrieves them and returns a
-`HotkeyEvent` with the matching id.
-
-Verified on Windows x64 (user32.dll `RegisterHotKey`).
-Linux requires libX11; see `hotkey/_linux.tg` for a starting stub.
+Register system-wide global keyboard shortcuts in Tigr and receive them in an event loop. Windows uses RegisterHotKey; Linux requires libX11.
 
 ## Install
 
-```sh
+```
 daomai install tigr-hotkey
 ```
 
-## Import
+## Quick start
 
-```python
-import hotkey
-```
-
-## Example
-
-```python
+```tigr
 import hotkey
 
-defs = [
-    hotkey.HotkeyDef(id="save", key="S", ctrl=True),
-    hotkey.HotkeyDef(id="quit", key="Q", ctrl=True, shift=True),
+defs: list[hotkey.HotkeyDef] = [
+    hotkey.HotkeyDef(id="save",  key="S", ctrl=True),
+    hotkey.HotkeyDef(id="quit",  key="Q", ctrl=True, shift=True),
 ]
+
 if hotkey.hotkey_register(defs):
-    while True:
-        ev = hotkey.hotkey_poll(500)
+    running: bool = True
+    while running:
+        ev: hotkey.HotkeyEvent = hotkey.hotkey_poll(500)
         if ev.id == "save":
-            print("save")
+            print("save triggered")
         if ev.id == "quit":
-            break
-hotkey.hotkey_unregister_all()
+            running = False
+    hotkey.hotkey_unregister_all()
 ```
 
 ## API
 
-```python
-class HotkeyDef:
-    id:    str           # your label for this hotkey
-    key:   str           # see key names below
-    ctrl:  bool = False
-    alt:   bool = False
-    shift: bool = False
-    win:   bool = False  # Windows key
+### `hotkey_register(hotkeys: list[HotkeyDef]) -> bool`
+Register all hotkeys with the OS. Returns `True` when every combination was accepted. A combination can fail when it is already grabbed by another process or the key name is unrecognised. Successful hotkeys remain active even when `False` is returned.
 
-class HotkeyEvent:
-    id: str              # matches HotkeyDef.id, or "" on timeout
+### `hotkey_unregister(id: str) -> None`
+Unregister the hotkey whose `id` matches. No-op when not found.
 
-def hotkey_register(hotkeys: list[HotkeyDef]) -> bool
-def hotkey_unregister(id: str)
-def hotkey_unregister_all()
-def hotkey_poll(timeout_ms: int) -> HotkeyEvent
-```
+### `hotkey_unregister_all() -> None`
+Unregister every currently registered hotkey.
 
-### Key names
+### `hotkey_poll(timeout_ms: int) -> HotkeyEvent`
+Wait up to `timeout_ms` milliseconds for a hotkey event. Returns a `HotkeyEvent` with `id=""` on timeout. Pass `0` to return immediately without blocking.
 
-Single letters `A`–`Z` (case-insensitive), digits `0`–`9`, `F1`–`F12`,
-`Space`, `Enter`, `Tab`, `BackSpace`, `Delete`, `Escape`,
-`Left`, `Right`, `Up`, `Down`, `Home`, `End`, `PageUp`, `PageDown`, `Insert`.
+### `HotkeyDef`
+A key combination to register.
 
-## Origin
+- `id: str` — Arbitrary string returned when this combination fires.
+- `key: str` — Key name: single letters A–Z, digits 0–9, F1–F12, `Space`, `Enter`, `Tab`, `BackSpace`, `Delete`, `Escape`, `Left`, `Right`, `Up`, `Down`, `Home`, `End`, `PageUp`, `PageDown`, `Insert`.
+- `ctrl: bool`, `alt: bool`, `shift: bool`, `win: bool` — Modifier keys. At least one must be `True`.
 
-Ported from the Windows user32 `RegisterHotKey` / `UnregisterHotKey` API.
-Equivalent to the [`global-hotkey`](https://github.com/tauri-apps/global-hotkey)
-Rust crate (MIT/Apache-2.0) for the Windows backend.
+### `HotkeyEvent`
+A hotkey that fired.
+
+- `id: str` — Matches the `HotkeyDef.id` that was registered, or `""` on timeout.
+
+## Platform support
+
+| Platform | Status |
+|----------|--------|
+| Windows x64 | ✅ |
+| Linux x64 | ✅ (requires libX11) |
+| Android ARM64 | ❌ |
+
+## License
+MIT or Apache-2.0 — see LICENSE files.
