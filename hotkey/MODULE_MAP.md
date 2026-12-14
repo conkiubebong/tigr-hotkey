@@ -14,9 +14,13 @@ Distribution `tigr-hotkey` exposes `import hotkey`.
 
 ## Source ownership
 
+Paths are relative to the repository root.
+
 - `hotkey/__init__.tg` — public types (`HotkeyDef`, `HotkeyEvent`) and API
 - `hotkey/_win.tg` — Windows user32 declarations, VK mapping, low-level poll
 - `hotkey/_linux.tg` — Linux stub (not wired up; see file for porting notes)
+- `hotkey/docs/` — user documentation
+- `tests/test_hotkey.tg` — tests, run with `tests/run_tests.ps1`
 
 ## Dependencies
 
