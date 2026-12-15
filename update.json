@@ -1,6 +1,10 @@
 {
   "name": "tigr_hotkey",
   "description": "Global hotkey registration and event polling: register key combinations system-wide and receive events (Windows user32 RegisterHotKey, Linux stub).",
+  "summary": "Registers system-wide global hotkeys and polls for events using Windows RegisterHotKey; Windows x64 only.",
+  "domain": "ui-desktop",
+  "use_when": "Capture global keyboard shortcuts on Windows, even when your window is not focused.",
+  "keywords": ["hotkey", "global shortcut", "registerhotkey", "keyboard", "windows", "key combination"],
   "latest": "v0.1.0",
   "versions": {
     "v0.2.0": {
