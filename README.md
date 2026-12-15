@@ -8,7 +8,7 @@ Global keyboard shortcuts for Tigr: register key combinations system-wide and po
 daomai install tigr_hotkey
 ```
 
-No release package has been published yet, so this command does not work for now. Until then, clone the repository and pass its path: `daomai run app.tg --path <path-to-tigr-hotkey>`.
+No release package has been published yet, so this command does not work for now. Until then, clone the repository and pass its path: `daomai run app.tg --path <path-to-tigr_hotkey>`.
 
 ## Quick start
 

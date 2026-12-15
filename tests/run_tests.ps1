@@ -1,5 +1,5 @@
 param(
-    [string]$Daomai = 'e:\github\Tigr\work\release\v0.2.4\payload\daomai.exe'
+    [string]$Daomai = $(if ($env:DAOMAI) { $env:DAOMAI } else { 'daomai' })
 )
 
 $ErrorActionPreference = 'Stop'

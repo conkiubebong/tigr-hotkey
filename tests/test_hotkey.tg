@@ -1,4 +1,4 @@
-"""Tests for tigr-hotkey.
+"""Tests for tigr_hotkey.
 
 Run via tests/run_tests.ps1, or directly:
     daomai run tests/test_hotkey.tg --path .
