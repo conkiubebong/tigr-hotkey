@@ -1,11 +1,17 @@
 {
   "name": "tigr_hotkey",
   "description": "Global hotkey registration and event polling: register key combinations system-wide and receive events (Windows user32 RegisterHotKey, Linux stub).",
-  "latest": "v0.2.0",
+  "latest": "v0.1.0",
   "versions": {
     "v0.2.0": {
       "url": "https://github.com/conkiubebong/tigr_hotkey/releases/download/v0.2.0/tigr_hotkey-v0.2.0.zip",
       "sha256": "cbe8502fe3f33c7ef4ae698b87ce6ab18111be980f7f795dcd887d8e0d643d5d",
+      "date": "2026-12-15",
+      "dependencies": {}
+    },
+    "v0.1.0": {
+      "url": "https://github.com/conkiubebong/tigr_hotkey/releases/download/v0.1.0/tigr_hotkey-v0.1.0.zip",
+      "sha256": "1a5512ebcf473e889bee69d85bf0906010a308c772dee5dc0d58928ec8e3a93d",
       "date": "2026-12-15",
       "dependencies": {}
     }
