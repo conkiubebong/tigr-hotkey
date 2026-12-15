@@ -1,11 +1,11 @@
-# tigr-hotkey
+# tigr_hotkey
 
 Global keyboard shortcuts for Tigr: register key combinations system-wide and poll for them in an event loop. Windows x64 only (`RegisterHotKey` from user32).
 
 ## Install
 
 ```
-daomai install tigr-hotkey
+daomai install tigr_hotkey
 ```
 
 No release package has been published yet, so this command does not work for now. Until then, clone the repository and pass its path: `daomai run app.tg --path <path-to-tigr-hotkey>`.

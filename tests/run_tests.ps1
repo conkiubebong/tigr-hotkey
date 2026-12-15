@@ -5,7 +5,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
 
-Write-Host "tigr-hotkey tests (Windows x64)" -ForegroundColor Cyan
+Write-Host "tigr_hotkey tests (Windows x64)" -ForegroundColor Cyan
 Write-Host "daomai: $Daomai"
 Write-Host "repo:   $repo"
 

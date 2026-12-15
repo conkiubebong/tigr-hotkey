@@ -2,7 +2,7 @@
 
 ## Capabilities
 
-Distribution `tigr-hotkey` exposes `import hotkey`.
+Distribution `tigr_hotkey` exposes `import hotkey`.
 
 | Capability | Public API | Verified targets |
 | --- | --- | --- |
